@@ -40,6 +40,24 @@ jobs:
         run: bundle exec ruby lichless_repo.rb
         timeout-minutes: 2
 
+      # The mirror has no other monitor. A download failure now fails the step
+      # above; this catches the quieter case where the server answers but no
+      # update has arrived for a long time, so the mirror looks healthy while
+      # it is frozen at an old copy.
+      - name: Check mirror freshness
+        if: always()
+        env:
+          MAX_STALE_DAYS: 21
+        run: |
+          set -euo pipefail
+          updated=$(sed -n 2p updated_at.txt)
+          age_days=$(( ( $(date -u +%s) - $(date -u -d "$updated" +%s) ) / 86400 ))
+          echo "map database last updated $updated ($age_days days ago)"
+          if [ "$age_days" -gt "$MAX_STALE_DAYS" ]; then
+            echo "::error::The mirrored map database is $age_days days old (last update $updated). The repository server is probably down; the mirror is frozen at its last good copy."
+            exit 1
+          fi
+
       - name: Update JINX manifest
         continue-on-error: true
         run: |

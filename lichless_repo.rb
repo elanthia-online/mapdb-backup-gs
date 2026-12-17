@@ -354,12 +354,17 @@ download_mapdb = proc { |xmldata|
         end
       end
     end
-    echo 'done downloading map'
-    true
+    if failed
+      echo 'error: the map database was not downloaded'
+    else
+      echo 'done downloading map'
+    end
+    !failed
   end
 }
 
 i = 0
+res = false
 3.times do
   res = download_mapdb.call
   break if res
@@ -367,4 +372,12 @@ rescue StandardError => e
   puts e.inspect
   i += 1
   echo "Error downloading map. Attempt #{i} / 3"
+end
+
+# A failed download used to end the run with exit status 0, so the scheduled
+# workflow stayed green while the server was unreachable and the mirror quietly
+# stopped updating. Fail the run instead, so the problem is visible.
+unless res
+  echo 'error: the map database server could not be reached after 3 attempts; the mirror was not refreshed'
+  exit 1
 end
